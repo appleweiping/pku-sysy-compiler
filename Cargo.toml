@@ -1,0 +1,21 @@
+[package]
+name = "pku-sysy-compiler"
+version = "0.1.0"
+edition = "2021"
+authors = ["appleweiping"]
+description = "A SysY (C subset) compiler that lowers to Koopa IR and RISC-V assembly (PKU compiler practice)"
+license = "MIT"
+
+[[bin]]
+name = "compiler"
+path = "src/main.rs"
+
+[build-dependencies]
+lalrpop = "0.20"
+
+[dependencies]
+lalrpop-util = { version = "0.20", features = ["lexer"] }
+koopa = "0.0.7"
+
+[profile.release]
+opt-level = 3
