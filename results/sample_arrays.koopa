@@ -1,0 +1,155 @@
+decl @putint(i32)
+decl @putch(i32)
+
+global @grid = alloc [[i32, 3], 3], {{1, 2, 3}, {4, 5, 0}, {7, 0, 0}}
+
+fun @sum_row(@p_row_0: *i32, @p_n_1: i32): i32 {
+%entry:
+  @row_2 = alloc *i32
+  store @p_row_0, @row_2
+  @n_3 = alloc i32
+  store @p_n_1, @n_3
+  @s_4 = alloc i32
+  store 0, @s_4
+  @i_5 = alloc i32
+  store 0, @i_5
+  jump %while_entry_6
+%while_entry_6:
+  %0 = load @i_5
+  %1 = load @n_3
+  %2 = lt %0, %1
+  br %2, %while_body_7, %while_end_8
+%while_body_7:
+  %3 = load @s_4
+  %4 = load @row_2
+  %5 = load @i_5
+  %6 = getptr %4, %5
+  %7 = load %6
+  %8 = add %3, %7
+  store %8, @s_4
+  %9 = load @i_5
+  %10 = add %9, 1
+  store %10, @i_5
+  jump %while_entry_6
+%while_end_8:
+  %11 = load @s_4
+  ret %11
+}
+
+fun @main(): i32 {
+%entry:
+  @a_9 = alloc [i32, 5]
+  %0 = getelemptr @a_9, 0
+  store 5, %0
+  %1 = getelemptr @a_9, 1
+  store 3, %1
+  %2 = getelemptr @a_9, 2
+  store 4, %2
+  %3 = getelemptr @a_9, 3
+  store 1, %3
+  %4 = getelemptr @a_9, 4
+  store 2, %4
+  @i_10 = alloc i32
+  store 0, @i_10
+  jump %while_entry_11
+%while_entry_11:
+  %5 = load @i_10
+  %6 = lt %5, 5
+  br %6, %while_body_12, %while_end_13
+%while_body_12:
+  @j_14 = alloc i32
+  store 0, @j_14
+  jump %while_entry_15
+%while_entry_15:
+  %7 = load @j_14
+  %8 = load @i_10
+  %9 = sub 4, %8
+  %10 = lt %7, %9
+  br %10, %while_body_16, %while_end_17
+%while_body_16:
+  %11 = load @j_14
+  %12 = getelemptr @a_9, %11
+  %13 = load %12
+  %14 = load @j_14
+  %15 = add %14, 1
+  %16 = getelemptr @a_9, %15
+  %17 = load %16
+  %18 = gt %13, %17
+  br %18, %then_18, %if_end_19
+%then_18:
+  @t_20 = alloc i32
+  %19 = load @j_14
+  %20 = getelemptr @a_9, %19
+  %21 = load %20
+  store %21, @t_20
+  %22 = load @j_14
+  %23 = add %22, 1
+  %24 = getelemptr @a_9, %23
+  %25 = load %24
+  %26 = load @j_14
+  %27 = getelemptr @a_9, %26
+  store %25, %27
+  %28 = load @t_20
+  %29 = load @j_14
+  %30 = add %29, 1
+  %31 = getelemptr @a_9, %30
+  store %28, %31
+  jump %if_end_19
+%if_end_19:
+  %32 = load @j_14
+  %33 = add %32, 1
+  store %33, @j_14
+  jump %while_entry_15
+%while_end_17:
+  %34 = load @i_10
+  %35 = add %34, 1
+  store %35, @i_10
+  jump %while_entry_11
+%while_end_13:
+  store 0, @i_10
+  jump %while_entry_21
+%while_entry_21:
+  %36 = load @i_10
+  %37 = lt %36, 5
+  br %37, %while_body_22, %while_end_23
+%while_body_22:
+  %38 = load @i_10
+  %39 = getelemptr @a_9, %38
+  %40 = load %39
+  call @putint(%40)
+  call @putch(32)
+  %41 = load @i_10
+  %42 = add %41, 1
+  store %42, @i_10
+  jump %while_entry_21
+%while_end_23:
+  call @putch(10)
+  @total_24 = alloc i32
+  store 0, @total_24
+  @r_25 = alloc i32
+  store 0, @r_25
+  jump %while_entry_26
+%while_entry_26:
+  %43 = load @r_25
+  %44 = lt %43, 3
+  br %44, %while_body_27, %while_end_28
+%while_body_27:
+  %45 = load @total_24
+  %46 = load @r_25
+  %47 = getelemptr @grid, %46
+  %48 = getelemptr %47, 0
+  %49 = call @sum_row(%48, 3)
+  %50 = add %45, %49
+  store %50, @total_24
+  %51 = load @r_25
+  %52 = add %51, 1
+  store %52, @r_25
+  jump %while_entry_26
+%while_end_28:
+  %53 = load @total_24
+  %54 = getelemptr @a_9, 2
+  %55 = load %54
+  %56 = add %53, %55
+  ret %56
+}
+

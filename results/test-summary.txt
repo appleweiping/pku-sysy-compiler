@@ -1,0 +1,31 @@
+PKU SysY Compiler — verification results
+========================================
+
+Toolchain: Rust 1.96 (compiler) | clang 18 + ld.lld + qemu-riscv32 8.2 (verify)
+Host:      WSL2 Ubuntu 24.04 on Windows 11, x86_64 (CPU only)
+Runtime:   pku-minic/sysy-runtime-lib (libsysy.a) built for rv32im/ilp32
+
+Official test cases: github.com/pku-minic/compiler-dev-test-cases
+Method: SysY --(our compiler -riscv)--> RISC-V asm
+        --(clang -c, ld.lld -lsysy)--> rv32 ELF
+        --(qemu-riscv32-static)--> run; compare stdout + exit code
+        against a native (x86) build of the same source.
+
+RISC-V functional tests (SysY -> RISC-V assembly)
+-------------------------------------------------
+  Lv1  main / return / literals ......... 7/7
+  Lv3  unary/arith/rel/logical exprs ... 28/28
+  Lv4  constants and variables ......... 14/14
+  Lv5  blocks and scope ................. 7/7
+  Lv6  if / else, short-circuit ......... 8/8
+  Lv7  while, break, continue .......... 12/12
+  Lv8  functions and globals ........... 12/12
+  Lv9  arrays (1D/ND, params, globals) . 22/22
+  ------------------------------------------
+  TOTAL ............................. 110/110
+
+Koopa IR emission (SysY -> Koopa IR)
+------------------------------------
+  All 110 cases emit valid Koopa IR that round-trips through the
+  koopa crate's parser (koopa::front::Driver) used by the RISC-V backend.
+  KOOPA emit OK: 110/110

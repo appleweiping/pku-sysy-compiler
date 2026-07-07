@@ -1,0 +1,20 @@
+# Real execution transcripts (rv32 via qemu-riscv32-static)
+
+## 01_expr.c
+$ qemu-riscv32-static 01_expr.elf
+$ echo $?  ->  18
+
+## 02_control_flow.c
+$ qemu-riscv32-static 02_control_flow.elf
+$ echo $?  ->  73
+
+## 03_functions.c
+$ qemu-riscv32-static 03_functions.elf
+55 55
+$ echo $?  ->  55
+
+## 04_arrays.c
+$ qemu-riscv32-static 04_arrays.elf
+1 2 3 4 5 
+$ echo $?  ->  25
+

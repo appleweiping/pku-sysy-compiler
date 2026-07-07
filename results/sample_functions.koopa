@@ -1,0 +1,94 @@
+decl @putint(i32)
+decl @putch(i32)
+
+global @calls = alloc i32, zeroinit
+
+fun @fib(@p_n_0: i32): i32 {
+%entry:
+  @n_1 = alloc i32
+  store @p_n_0, @n_1
+  %0 = load @calls
+  %1 = add %0, 1
+  store %1, @calls
+  %2 = load @n_1
+  %3 = lt %2, 2
+  br %3, %then_2, %if_end_3
+%then_2:
+  %4 = load @n_1
+  ret %4
+%if_end_3:
+  %5 = load @n_1
+  %6 = sub %5, 1
+  %7 = call @fib(%6)
+  %8 = load @n_1
+  %9 = sub %8, 2
+  %10 = call @fib(%9)
+  %11 = add %7, %10
+  ret %11
+}
+
+fun @fib_iter(@p_n_4: i32): i32 {
+%entry:
+  @n_5 = alloc i32
+  store @p_n_4, @n_5
+  @a_6 = alloc i32
+  store 0, @a_6
+  @b_7 = alloc i32
+  store 1, @b_7
+  @i_8 = alloc i32
+  store 0, @i_8
+  jump %while_entry_9
+%while_entry_9:
+  %0 = load @i_8
+  %1 = load @n_5
+  %2 = lt %0, %1
+  br %2, %while_body_10, %while_end_11
+%while_body_10:
+  @t_12 = alloc i32
+  %3 = load @a_6
+  %4 = load @b_7
+  %5 = add %3, %4
+  store %5, @t_12
+  %6 = load @b_7
+  store %6, @a_6
+  %7 = load @t_12
+  store %7, @b_7
+  %8 = load @i_8
+  %9 = add %8, 1
+  store %9, @i_8
+  jump %while_entry_9
+%while_end_11:
+  %10 = load @a_6
+  ret %10
+}
+
+fun @main(): i32 {
+%entry:
+  @n_13 = alloc i32
+  store 10, @n_13
+  @r1_14 = alloc i32
+  %0 = load @n_13
+  %1 = call @fib(%0)
+  store %1, @r1_14
+  @r2_15 = alloc i32
+  %2 = load @n_13
+  %3 = call @fib_iter(%2)
+  store %3, @r2_15
+  %4 = load @r1_14
+  call @putint(%4)
+  call @putch(32)
+  %5 = load @r2_15
+  call @putint(%5)
+  call @putch(10)
+  %6 = load @r1_14
+  %7 = load @r2_15
+  %8 = eq %6, %7
+  br %8, %then_16, %if_end_17
+%then_16:
+  %9 = load @r1_14
+  ret %9
+%if_end_17:
+  %10 = sub 0, 1
+  ret %10
+}
+
