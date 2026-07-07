@@ -1,0 +1,217 @@
+//! LALRPOP grammar for the SysY language.
+//!
+//! The productions mirror the EBNF in the course specification, adapted so the
+//! grammar is LR(1):
+//!
+//! * The top-level `int ...` prefix is shared by both global variable/constant
+//!   declarations and `int`-returning function definitions. To keep the parser
+//!   LR(1), the `void`/`int` return-type token is matched *inline* in the
+//!   function-definition production rather than through a separate `FuncType`
+//!   nonterminal (a standalone `FuncType = "int"` rule would have to reduce
+//!   before the following identifier is seen, an unresolvable conflict).
+//! * The classic dangling-`else` ambiguity is resolved with the standard
+//!   matched/open statement split so an `else` binds to the nearest `if`.
+//! * Integer literals may be decimal, octal (`0...`) or hexadecimal (`0x...`).
+
+use crate::ast::*;
+
+grammar;
+
+// ---------------------------------------------------------------------------
+// Lexer configuration: skip whitespace and both comment styles.
+// ---------------------------------------------------------------------------
+match {
+    r"\s*" => {},
+    r"//[^\n\r]*" => {},                     // line comment
+    r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/" => {},  // block comment
+    _
+}
+
+// ---------------------------------------------------------------------------
+// Top level
+// ---------------------------------------------------------------------------
+pub CompUnit: CompUnit = <items: GlobalItem*> => CompUnit { items };
+
+GlobalItem: GlobalItem = {
+    <d: Decl> => GlobalItem::Decl(d),
+    <f: FuncDef> => GlobalItem::FuncDef(f),
+};
+
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+Decl: Decl = {
+    <c: ConstDecl> => Decl::Const(c),
+    <v: VarDecl> => Decl::Var(v),
+};
+
+ConstDecl: ConstDecl =
+    "const" "int" <defs: CommaList<ConstDef>> ";" => ConstDecl { <> };
+
+ConstDef: ConstDef =
+    <ident: Ident> <dims: Dim*> "=" <init: ConstInitVal> =>
+        ConstDef { ident, dims, init };
+
+ConstInitVal: ConstInitVal = {
+    <e: ConstExp> => ConstInitVal::Exp(e),
+    "{" "}" => ConstInitVal::List(vec![]),
+    "{" <list: CommaList<ConstInitVal>> "}" => ConstInitVal::List(list),
+};
+
+VarDecl: VarDecl = "int" <defs: CommaList<VarDef>> ";" => VarDecl { <> };
+
+VarDef: VarDef = {
+    <ident: Ident> <dims: Dim*> => VarDef { ident, dims, init: None },
+    <ident: Ident> <dims: Dim*> "=" <init: InitVal> =>
+        VarDef { ident, dims, init: Some(init) },
+};
+
+InitVal: InitVal = {
+    <e: Exp> => InitVal::Exp(e),
+    "{" "}" => InitVal::List(vec![]),
+    "{" <list: CommaList<InitVal>> "}" => InitVal::List(list),
+};
+
+// A single array dimension `[ ConstExp ]`.
+Dim: ConstExp = "[" <ConstExp> "]" => <>;
+
+// ---------------------------------------------------------------------------
+// Functions
+//
+// The return type token is matched inline (see the module comment). An empty
+// parameter list is written explicitly to keep the two alternatives distinct.
+// ---------------------------------------------------------------------------
+FuncDef: FuncDef = {
+    "void" <ident: Ident> "(" <params: FuncFParams?> ")" <block: Block> =>
+        FuncDef { func_type: FuncType::Void, ident, params: params.unwrap_or_default(), block },
+    "int" <ident: Ident> "(" <params: FuncFParams?> ")" <block: Block> =>
+        FuncDef { func_type: FuncType::Int, ident, params: params.unwrap_or_default(), block },
+};
+
+FuncFParams: Vec<FuncFParam> = <CommaList<FuncFParam>> => <>;
+
+FuncFParam: FuncFParam = {
+    "int" <ident: Ident> => FuncFParam { ident, dims: None },
+    "int" <ident: Ident> "[" "]" <dims: Dim*> =>
+        FuncFParam { ident, dims: Some(dims) },
+};
+
+// ---------------------------------------------------------------------------
+// Blocks and statements
+// ---------------------------------------------------------------------------
+Block: Block = "{" <items: BlockItem*> "}" => Block { items };
+
+BlockItem: BlockItem = {
+    <d: Decl> => BlockItem::Decl(d),
+    <s: Stmt> => BlockItem::Stmt(s),
+};
+
+// Matched / open split for the dangling-else resolution.
+Stmt: Stmt = {
+    <MatchedStmt> => <>,
+    <OpenStmt> => <>,
+};
+
+MatchedStmt: Stmt = {
+    <l: LVal> "=" <e: Exp> ";" => Stmt::Assign(l, e),
+    <e: Exp?> ";" => Stmt::Exp(e),
+    <b: Block> => Stmt::Block(b),
+    "if" "(" <c: Exp> ")" <t: MatchedStmt> "else" <e: MatchedStmt> =>
+        Stmt::If(c, Box::new(t), Some(Box::new(e))),
+    "while" "(" <c: Exp> ")" <b: MatchedStmt> => Stmt::While(c, Box::new(b)),
+    "break" ";" => Stmt::Break,
+    "continue" ";" => Stmt::Continue,
+    "return" <e: Exp?> ";" => Stmt::Return(e),
+};
+
+OpenStmt: Stmt = {
+    "if" "(" <c: Exp> ")" <t: Stmt> => Stmt::If(c, Box::new(t), None),
+    "if" "(" <c: Exp> ")" <t: MatchedStmt> "else" <e: OpenStmt> =>
+        Stmt::If(c, Box::new(t), Some(Box::new(e))),
+    "while" "(" <c: Exp> ")" <b: OpenStmt> => Stmt::While(c, Box::new(b)),
+};
+
+LVal: LVal = <ident: Ident> <indices: ("[" <Exp> "]")*> => LVal { ident, indices };
+
+// ---------------------------------------------------------------------------
+// Expressions (precedence encoded by the production layering)
+// ---------------------------------------------------------------------------
+Exp: Exp = <LOrExp> => <>;
+
+ConstExp: ConstExp = <Exp> => <>;
+
+PrimaryExp: Exp = {
+    "(" <e: Exp> ")" => e,
+    <l: LVal> => Exp::LVal(l),
+    <n: Number> => Exp::Number(n),
+};
+
+UnaryExp: Exp = {
+    <PrimaryExp> => <>,
+    <ident: Ident> "(" <args: FuncRParams?> ")" =>
+        Exp::Call(ident, args.unwrap_or_default()),
+    "+" <e: UnaryExp> => Exp::Unary(UnaryOp::Pos, Box::new(e)),
+    "-" <e: UnaryExp> => Exp::Unary(UnaryOp::Neg, Box::new(e)),
+    "!" <e: UnaryExp> => Exp::Unary(UnaryOp::Not, Box::new(e)),
+};
+
+FuncRParams: Vec<Exp> = <CommaList<Exp>> => <>;
+
+MulExp: Exp = {
+    <UnaryExp> => <>,
+    <l: MulExp> "*" <r: UnaryExp> => Exp::Binary(BinaryOp::Mul, Box::new(l), Box::new(r)),
+    <l: MulExp> "/" <r: UnaryExp> => Exp::Binary(BinaryOp::Div, Box::new(l), Box::new(r)),
+    <l: MulExp> "%" <r: UnaryExp> => Exp::Binary(BinaryOp::Mod, Box::new(l), Box::new(r)),
+};
+
+AddExp: Exp = {
+    <MulExp> => <>,
+    <l: AddExp> "+" <r: MulExp> => Exp::Binary(BinaryOp::Add, Box::new(l), Box::new(r)),
+    <l: AddExp> "-" <r: MulExp> => Exp::Binary(BinaryOp::Sub, Box::new(l), Box::new(r)),
+};
+
+RelExp: Exp = {
+    <AddExp> => <>,
+    <l: RelExp> "<" <r: AddExp> => Exp::Binary(BinaryOp::Lt, Box::new(l), Box::new(r)),
+    <l: RelExp> ">" <r: AddExp> => Exp::Binary(BinaryOp::Gt, Box::new(l), Box::new(r)),
+    <l: RelExp> "<=" <r: AddExp> => Exp::Binary(BinaryOp::Le, Box::new(l), Box::new(r)),
+    <l: RelExp> ">=" <r: AddExp> => Exp::Binary(BinaryOp::Ge, Box::new(l), Box::new(r)),
+};
+
+EqExp: Exp = {
+    <RelExp> => <>,
+    <l: EqExp> "==" <r: RelExp> => Exp::Binary(BinaryOp::Eq, Box::new(l), Box::new(r)),
+    <l: EqExp> "!=" <r: RelExp> => Exp::Binary(BinaryOp::Ne, Box::new(l), Box::new(r)),
+};
+
+LAndExp: Exp = {
+    <EqExp> => <>,
+    <l: LAndExp> "&&" <r: EqExp> => Exp::Binary(BinaryOp::And, Box::new(l), Box::new(r)),
+};
+
+LOrExp: Exp = {
+    <LAndExp> => <>,
+    <l: LOrExp> "||" <r: LAndExp> => Exp::Binary(BinaryOp::Or, Box::new(l), Box::new(r)),
+};
+
+// ---------------------------------------------------------------------------
+// Utility: a non-empty comma-separated list.
+// ---------------------------------------------------------------------------
+CommaList<T>: Vec<T> = {
+    <first: T> <rest: ("," <T>)*> => {
+        let mut v = vec![first];
+        v.extend(rest);
+        v
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Terminals
+// ---------------------------------------------------------------------------
+Ident: String = r"[_a-zA-Z][_a-zA-Z0-9]*" => <>.to_string();
+
+Number: i32 = {
+    r"[1-9][0-9]*" => i32::from_str_radix(<>, 10).unwrap(),
+    r"0[xX][0-9a-fA-F]+" => i32::from_str_radix(&<>[2..], 16).unwrap(),
+    r"0[0-7]*" => i32::from_str_radix(<>, 8).unwrap(),
+};
